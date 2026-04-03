@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="botanic" data-mode="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Apply theme immediately to prevent flashing
+        const savedTheme = localStorage.getItem('agent_theme') || 'botanic';
+        const savedMode = localStorage.getItem('agent_mode') || 'dark';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        document.documentElement.setAttribute('data-mode', savedMode);
+
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        base: 'var(--color-base)',
+                        surface: 'var(--color-surface)',
+                        surfacehover: 'var(--color-surface-hover)',
+                        primary: 'var(--color-primary)',
+                        accent: 'var(--color-accent)',
+                        textmain: 'var(--color-text-main)',
+                        textmuted: 'var(--color-text-muted)',
+                        borderline: 'var(--color-border)',
+                        codebg: 'var(--color-code-bg)'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root[data-theme="botanic"][data-mode="dark"] { --color-base: #022c22; --color-surface: #064e3b; --color-surface-hover: #065f46; --color-primary: #ecfdf5; --color-accent: #d97706; --color-text-main: #d1fae5; --color-text-muted: #6ee7b7; --color-border: #047857; --color-code-bg: #011812; }
+        :root[data-theme="botanic"][data-mode="light"] { --color-base: #ecfdf5; --color-surface: #d1fae5; --color-surface-hover: #a7f3d0; --color-primary: #022c22; --color-accent: #b45309; --color-text-main: #064e3b; --color-text-muted: #047857; --color-border: #6ee7b7; --color-code-bg: #ffffff; }
+        :root[data-theme="deepsea"][data-mode="dark"] { --color-base: #0f172a; --color-surface: #1e293b; --color-surface-hover: #334155; --color-primary: #f8fafc; --color-accent: #06b6d4; --color-text-main: #e2e8f0; --color-text-muted: #94a3b8; --color-border: #475569; --color-code-bg: #080c17; }
+        :root[data-theme="deepsea"][data-mode="light"] { --color-base: #f0f9ff; --color-surface: #e0f2fe; --color-surface-hover: #bae6fd; --color-primary: #0c4a6e; --color-accent: #0284c7; --color-text-main: #0f172a; --color-text-muted: #334155; --color-border: #7dd3fc; --color-code-bg: #ffffff; }
+        :root[data-theme="tactical"][data-mode="dark"] { --color-base: #18181b; --color-surface: #27272a; --color-surface-hover: #3f3f46; --color-primary: #fafafa; --color-accent: #ea580c; --color-text-main: #e4e4e7; --color-text-muted: #a1a1aa; --color-border: #52525b; --color-code-bg: #09090b; }
+        :root[data-theme="tactical"][data-mode="light"] { --color-base: #f4f4f5; --color-surface: #e4e4e7; --color-surface-hover: #d4d4d8; --color-primary: #18181b; --color-accent: #c2410c; --color-text-main: #27272a; --color-text-muted: #52525b; --color-border: #a1a1aa; --color-code-bg: #ffffff; }
+
+        body { background-color: var(--color-base); color: var(--color-text-main); transition: background-color 0.3s ease, color 0.3s ease; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--color-base); }
+        ::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--color-accent); }
+        
+        .drag-over { border-style: dashed !important; border-color: var(--color-accent) !important; background-color: color-mix(in srgb, var(--color-accent) 15%, transparent) !important; }
+        .focus-dimmed { opacity: 0.25; filter: grayscale(100%); pointer-events: none; }
+        .focus-highlight { box-shadow: 0 0 0 2px var(--color-accent); }
+        
+        .code-textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; line-height: 1.5; tab-size: 4; }
+    </style>
+</head>
+<body class="h-screen flex flex-col font-sans overflow-hidden">
+
+    <header class="h-16 border-b border-borderline bg-surface flex items-center justify-between px-4 md:px-6 shrink-0 z-30">
+        <div class="flex items-center gap-3">
+            <button onclick="toggleSidebar()" class="md:hidden text-textmuted hover:text-accent p-1">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+            </button>
+            <div class="w-8 h-8 rounded bg-accent flex items-center justify-center text-primary font-bold shadow-lg shadow-accent/20">A</div>
+            <h1 class="text-lg md:text-xl font-semibold tracking-wide hidden sm:block">Agent Explorer</h1>
+        </div>
+        <div class="flex items-center gap-2 md:gap-4">
+            <input type="text" id="searchBar" oninput="handleSearch(this.value)" placeholder="Search globally..." class="bg-base border border-borderline text-textmain px-3 md:px-4 py-1.5 rounded-full text-sm focus:outline-none focus:border-accent w-32 sm:w-48 md:w-64 transition-colors">
+            <select id="themeSelect" onchange="changeTheme(this.value)" class="bg-base border border-borderline text-textmain px-2 md:px-3 py-1.5 rounded text-sm focus:outline-none focus:border-accent hidden sm:block">
+                <option value="botanic">Botanic</option>
+                <option value="deepsea">Deep Sea</option>
+                <option value="tactical">Tactical</option>
+            </select>
+            <button onclick="toggleMode()" class="px-2 md:px-3 py-1.5 border border-borderline rounded text-sm hover:bg-surfacehover transition-colors">Toggle Mode</button>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden relative">
+        
+        <div id="sidebarOverlay" class="absolute inset-0 bg-black/50 backdrop-blur-sm z-20 hidden md:hidden" onclick="toggleSidebar()"></div>
+
+        <aside id="mainSidebar" class="absolute md:relative z-30 h-full w-64 md:w-72 border-r border-borderline bg-surface md:bg-base/50 flex flex-col transform -translate-x-full md:translate-x-0 transition-transform duration-300">
+            <div class="p-4 border-b border-borderline flex justify-between items-center">
+                <h2 class="text-xs font-bold text-textmuted uppercase tracking-wider">Directories</h2>
+                <button onclick="toggleSidebar()" class="md:hidden text-textmuted hover:text-accent"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4 space-y-1" id="directoryTree"></div>
+        </aside>
+
+        <main class="flex-1 flex flex-col bg-base relative z-0 min-w-0" id="mainArea" oncontextmenu="handleRightClick(event, 'folder', currentFolderId, true)">
+            <div class="px-4 md:px-6 py-4 border-b border-borderline flex items-center text-sm overflow-x-auto whitespace-nowrap" id="breadcrumbs"></div>
+            <div class="px-4 md:px-6 py-3 border-b border-borderline bg-surface/50 flex items-center gap-2 overflow-x-auto min-h-[50px]" id="tagFilters"></div>
+            <div class="flex-1 overflow-y-auto p-4 md:p-6" ondragover="allowDrop(event)" ondrop="handleDrop(event, currentFolderId)" id="dropZoneMain">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start" id="contentGrid"></div>
+            </div>
+        </main>
+
+        <div id="drawerOverlay" class="absolute inset-0 bg-black/40 backdrop-blur-sm z-40 hidden transition-opacity" onclick="closeAgent()"></div>
+        <div id="agentDrawer" class="absolute top-0 right-0 h-full w-full md:w-[60vw] lg:w-[50vw] md:min-w-[500px] max-w-[800px] bg-surface border-l border-borderline z-50 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col shadow-2xl">
+            
+            <div class="p-4 md:p-5 border-b border-borderline flex justify-between items-center bg-base/50">
+                <div class="flex items-center gap-3 flex-1 mr-4 min-w-0">
+                    <div id="drawerAvatar" class="w-8 h-8 md:w-10 md:h-10 rounded-full bg-borderline flex items-center justify-center text-textmain font-bold border border-accent shrink-0"></div>
+                    <h2 id="drawerNameDisplay" class="text-lg md:text-xl font-bold truncate">Name</h2>
+                    <input type="text" id="drawerNameInput" class="hidden w-full bg-surface border border-borderline text-textmain px-3 py-1.5 rounded focus:outline-none focus:border-accent font-bold" />
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button id="btnEditAgent" onclick="toggleEditMode()" class="px-3 py-1.5 text-sm bg-base border border-borderline rounded hover:text-accent transition-colors">Edit</button>
+                    <button id="btnSaveAgent" onclick="saveAgent()" class="hidden px-3 py-1.5 text-sm bg-accent text-primary font-bold rounded hover:brightness-110 transition-all">Save</button>
+                    <button onclick="closeAgent()" class="p-1.5 text-textmuted hover:text-accent ml-1 md:ml-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                </div>
+            </div>
+
+            <div class="p-4 md:p-6 flex-1 overflow-y-auto space-y-6">
+                <div>
+                    <div id="drawerTagsDisplay" class="flex gap-2 flex-wrap"></div>
+                    <input type="text" id="drawerTagsInput" class="hidden w-full bg-base border border-borderline text-textmain px-3 py-2 rounded focus:outline-none focus:border-accent text-sm" placeholder="e.g. Utility, Defense (comma separated)" />
+                </div>
+
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center px-1">
+                        <h3 class="text-xs font-bold text-textmuted uppercase tracking-wider">Main System Prompt</h3>
+                        <button onclick="copyToClipboard('drawerContentInput', this)" class="text-xs text-textmuted hover:text-accent transition-colors flex items-center gap-1"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg> Copy</button>
+                    </div>
+                    <textarea id="drawerContentInput" readonly class="code-textarea w-full h-48 md:h-64 bg-codebg text-textmain p-4 rounded border border-borderline focus:border-accent outline-none resize-y text-sm transition-colors shadow-inner"></textarea>
+                </div>
+
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center px-1">
+                        <h3 class="text-xs font-bold text-textmuted uppercase tracking-wider">Sub-Prompts / Handoffs</h3>
+                        <button id="btnAddSubPrompt" onclick="addSubPrompt()" class="hidden text-xs bg-accent/20 text-accent px-2 py-1 rounded hover:bg-accent hover:text-primary transition-colors">+ Add Prompt</button>
+                    </div>
+                    <div id="subPromptsContainer" class="space-y-4"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="contextMenu" class="hidden absolute bg-surface border border-borderline rounded shadow-xl py-1 z-50 min-w-[160px] text-sm">
+        <button class="w-full text-left px-4 py-2 hover:bg-surfacehover hover:text-accent" onclick="handleMenuAction('new_folder')">New Folder</button>
+        <button class="w-full text-left px-4 py-2 hover:bg-surfacehover hover:text-accent" onclick="handleMenuAction('new_agent')">New Agent</button>
+        <div id="menuSeparator" class="h-px bg-borderline my-1"></div>
+        <button id="menuBtnMove" class="w-full text-left px-4 py-2 hover:bg-surfacehover hover:text-accent" onclick="handleMenuAction('move')">Move To...</button>
+        <button id="menuBtnRename" class="w-full text-left px-4 py-2 hover:bg-surfacehover hover:text-accent" onclick="handleMenuAction('rename')">Rename / Edit</button>
+        <button id="menuBtnDelete" class="w-full text-left px-4 py-2 text-red-400 hover:bg-red-500/20 hover:text-red-300" onclick="handleMenuAction('delete')">Delete</button>
+    </div>
+
+    <div id="customModalOverlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] hidden flex items-center justify-center transition-opacity duration-200 opacity-0 px-4">
+        <div id="customModalBox" class="bg-surface border border-borderline rounded-xl shadow-2xl w-full max-w-[400px] transform scale-95 transition-transform duration-200 flex flex-col overflow-hidden" onclick="event.stopPropagation()">
+            <div class="p-4 md:p-5 border-b border-borderline flex justify-between items-center bg-base/50">
+                <h3 id="modalTitle" class="text-lg font-bold text-textmain">Title</h3>
+                <button id="modalBtnCloseIcon" class="text-textmuted hover:text-accent transition-colors"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            </div>
+            <div class="p-5 md:p-6">
+                <p id="modalMessage" class="text-sm text-textmain mb-4 hidden leading-relaxed"></p>
+                <input type="text" id="modalInput" class="w-full bg-base border border-borderline text-textmain px-4 py-2 rounded focus:outline-none focus:border-accent hidden transition-colors" autocomplete="off" />
+                <select id="modalSelect" class="w-full bg-base border border-borderline text-textmain px-4 py-2 rounded focus:outline-none focus:border-accent hidden transition-colors"></select>
+            </div>
+            <div class="p-4 md:p-5 bg-base/50 border-t border-borderline flex justify-end gap-3">
+                <button id="modalBtnCancel" class="px-4 py-2 rounded text-sm text-textmuted hover:bg-surfacehover transition-colors font-medium">Cancel</button>
+                <button id="modalBtnConfirm" class="px-4 py-2 rounded text-sm bg-accent text-primary hover:brightness-110 transition-all font-bold shadow-md shadow-accent/20">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Set initial select value based on saved theme
+        document.getElementById('themeSelect').value = localStorage.getItem('agent_theme') || 'botanic';
+
+        let db = {};
+        let currentFolderId = 'root';
+        let breadcrumbPath = [];
+        let contextTarget = null;
+        let isSearching = false;
+        let searchResults = [];
+        
+        let expandedSidebarFolders = new Set(['root']); 
+        let activeTagFilter = null;
+        let draggedItemId = null;
+        let activeModalResolver = null;
+        let isSidebarOpen = false;
+
+        // Edit State Variables
+        let isEditingAgent = false;
+        let activeAgentId = null;
+        let currentSubPrompts = [];
+
+        // Global Listeners for reliable menu dismissal
+        document.addEventListener('mousedown', (e) => {
+            if (!e.target.closest('#contextMenu')) hideContextMenu();
+        });
+        window.addEventListener('resize', () => {
+            hideContextMenu();
+            if (window.innerWidth >= 768 && isSidebarOpen) toggleSidebar(); // auto-close mobile sidebar on resize up
+        });
+
+        async function init() {
+            try {
+                const response = await fetch('/api/agents');
+                db = response.ok ? await response.json() : getFallbackData();
+            } catch (e) { db = getFallbackData(); }
+            buildPath(currentFolderId); 
+            renderApp();
+        }
+
+        function getFallbackData() {
+            return {
+              "id": "root", "name": "Home", "type": "folder",
+              "children": [
+                {
+                  "id": "f_sec", "name": "Security", "type": "folder",
+                  "children": [
+                    { "id": "f_net", "name": "Network", "type": "folder", "children": [
+                        { 
+                            "id": "a_prompt", "name": "Prompt Architect", "type": "agent", "tags": ["Advisor", "Logic"], "content": "<role>\nLogical advisor.\n</role>",
+                            "subPrompts": [{ "title": "Handoff Protocol", "content": "Compile session into <handoff_mega_prompt>." }]
+                        }
+                    ]}
+                  ]
+                }
+              ]
+            };
+        }
+
+        function toggleSidebar() {
+            isSidebarOpen = !isSidebarOpen;
+            const sidebar = document.getElementById('mainSidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            if(isSidebarOpen) {
+                sidebar.classList.remove('-translate-x-full');
+                overlay.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                overlay.classList.add('hidden');
+            }
+        }
+
+        // --- Custom Modal Logic ---
+        function showModal({ title, message = '', type = 'alert', placeholder = '', options = [], confirmText = 'Confirm', confirmStyle = 'bg-accent text-primary' }) {
+            return new Promise((resolve) => {
+                const overlay = document.getElementById('customModalOverlay');
+                const box = document.getElementById('customModalBox');
+                activeModalResolver = resolve;
+                
+                document.getElementById('modalTitle').innerText = title;
+                const btnConfirm = document.getElementById('modalBtnConfirm');
+                btnConfirm.innerText = confirmText;
+                btnConfirm.className = `px-4 py-2 rounded text-sm hover:brightness-110 transition-all font-bold shadow-md ${confirmStyle}`;
+                
+                const messageEl = document.getElementById('modalMessage');
+                const inputEl = document.getElementById('modalInput');
+                const selectEl = document.getElementById('modalSelect');
+                const btnCancel = document.getElementById('modalBtnCancel');
+
+                messageEl.classList.add('hidden');
+                inputEl.classList.add('hidden');
+                selectEl.classList.add('hidden');
+                btnCancel.classList.remove('hidden');
+
+                if (message) { messageEl.innerText = message; messageEl.classList.remove('hidden'); }
+                if (type === 'prompt') { 
+                    inputEl.value = ''; inputEl.placeholder = placeholder; inputEl.classList.remove('hidden'); 
+                } else if (type === 'select') {
+                    if(options.length === 0) {
+                        selectEl.innerHTML = `<option value="">-- No valid destinations --</option>`;
+                        btnConfirm.disabled = true;
+                        btnConfirm.classList.add('opacity-50', 'cursor-not-allowed');
+                    } else {
+                        selectEl.innerHTML = options.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('');
+                        btnConfirm.disabled = false;
+                        btnConfirm.classList.remove('opacity-50', 'cursor-not-allowed');
+                    }
+                    selectEl.classList.remove('hidden');
+                } else if (type === 'alert') { 
+                    btnCancel.classList.add('hidden'); 
+                }
+
+                overlay.classList.remove('hidden');
+                setTimeout(() => { overlay.classList.remove('opacity-0'); box.classList.remove('scale-95'); }, 10);
+                if (type === 'prompt') inputEl.focus();
+
+                const closeHandler = (value) => {
+                    overlay.classList.add('opacity-0'); box.classList.add('scale-95');
+                    setTimeout(() => overlay.classList.add('hidden'), 200);
+                    if (activeModalResolver) { activeModalResolver(value); activeModalResolver = null; }
+                };
+
+                btnConfirm.onclick = () => closeHandler(type === 'prompt' ? inputEl.value : (type === 'select' ? selectEl.value : true));
+                btnCancel.onclick = () => closeHandler(type === 'prompt' || type === 'select' ? null : false);
+                document.getElementById('modalBtnCloseIcon').onclick = () => closeHandler(type === 'prompt' || type === 'select' ? null : false);
+                inputEl.onkeydown = (e) => { if (e.key === 'Enter') btnConfirm.click(); };
+            });
+        }
+
+        function copyToClipboard(elementId, btnElement) {
+            const el = document.getElementById(elementId);
+            if(el) {
+                navigator.clipboard.writeText(el.value || el.innerText);
+                const originalText = btnElement.innerHTML;
+                btnElement.innerHTML = `<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> Copied!`;
+                btnElement.classList.add('text-accent');
+                setTimeout(() => { btnElement.innerHTML = originalText; btnElement.classList.remove('text-accent'); }, 2000);
+            }
+        }
+
+        // --- Tree Traversal & Logic ---
+        function findNode(id, currentNode = db, path = []) {
+            if (currentNode.id === id) return { node: currentNode, path: [...path, {id: currentNode.id, name: currentNode.name}] };
+            if (currentNode.children) {
+                for (let child of currentNode.children) {
+                    let result = findNode(id, child, [...path, {id: currentNode.id, name: currentNode.name}]);
+                    if (result) return result;
+                }
+            }
+            return null;
+        }
+
+        function findParent(currentNode, targetId) {
+            if (currentNode.children) {
+                if (currentNode.children.some(child => child.id === targetId)) return currentNode;
+                for (let child of currentNode.children) {
+                    let result = findParent(child, targetId);
+                    if (result) return result;
+                }
+            }
+            return null;
+        }
+
+        function isDescendant(parentNode, potentialChildId) {
+            if (parentNode.id === potentialChildId) return true;
+            if (parentNode.children) return parentNode.children.some(child => isDescendant(child, potentialChildId));
+            return false;
+        }
+
+        // Fetch flattened list of all folders for the move dropdown
+        function getAllFolders(node = db, currentPath = 'Home', list = []) {
+            if (node.type === 'folder') {
+                list.push({ id: node.id, path: currentPath });
+                if (node.children) {
+                    node.children.forEach(child => {
+                        if (child.type === 'folder') getAllFolders(child, currentPath + ' / ' + child.name, list);
+                    });
+                }
+            }
+            return list;
+        }
+
+        function buildPath(folderId) {
+            const result = findNode(folderId);
+            if (!result) { currentFolderId = 'root'; breadcrumbPath = findNode('root').path; } 
+            else { currentFolderId = folderId; breadcrumbPath = result.path; }
+            activeTagFilter = null; 
+        }
+
+        function navigateTo(folderId) {
+            document.getElementById('searchBar').value = '';
+            isSearching = false;
+            expandedSidebarFolders.add(folderId); 
+            buildPath(folderId);
+            renderApp();
+            if(window.innerWidth < 768 && isSidebarOpen) toggleSidebar();
+        }
+
+        function toggleSidebarFolder(event, folderId) {
+            event.stopPropagation();
+            expandedSidebarFolders.has(folderId) ? expandedSidebarFolders.delete(folderId) : expandedSidebarFolders.add(folderId);
+            renderSidebar();
+        }
+
+        function toggleTagFilter(tag) { activeTagFilter = (activeTagFilter === tag) ? null : tag; renderContent(); renderTags(); }
+
+        // --- Drag and Drop Logic ---
+        function dragStart(event, id) {
+            draggedItemId = id;
+            event.dataTransfer.setData("text/plain", id);
+            event.dataTransfer.effectAllowed = "move";
+            setTimeout(() => event.target.classList.add('opacity-50'), 0);
+        }
+        function dragEnd(event) { event.target.classList.remove('opacity-50'); draggedItemId = null; document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over')); }
+        function allowDrop(event) { event.preventDefault(); }
+        function dragEnter(event) {
+            event.preventDefault();
+            const target = event.currentTarget;
+            if (target.getAttribute('data-droppable') === 'true' && target.id !== `folder_${draggedItemId}`) target.classList.add('drag-over');
+        }
+        function dragLeave(event) { event.currentTarget.classList.remove('drag-over'); }
+
+        async function handleDrop(event, targetFolderId) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('drag-over');
+            const itemId = draggedItemId;
+            if (!itemId || itemId === targetFolderId) return;
+
+            let itemNode = findNode(itemId);
+            if (itemNode && itemNode.node.type === 'folder' && isDescendant(itemNode.node, targetFolderId)) {
+                await showModal({ title: 'Invalid Move', message: 'Cannot move a folder into its own sub-directory.', type: 'alert' });
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/agents/move', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: itemId, newParentId: targetFolderId }) });
+                if (response.ok) await init(); 
+                else await showModal({ title: 'Error', message: 'Server rejected move operation.', type: 'alert' });
+            } catch (error) { await showModal({ title: 'Network Error', message: 'A network error occurred while moving.', type: 'alert' }); }
+        }
+
+        // --- Context Menu Actions ---
+        function handleRightClick(event, type, id, isBackground = false) {
+            event.preventDefault(); 
+            event.stopPropagation();
+            contextTarget = { type, id };
+            const menu = document.getElementById('contextMenu');
+            
+            document.getElementById('menuSeparator').style.display = isBackground ? 'none' : 'block';
+            document.getElementById('menuBtnMove').style.display = isBackground ? 'none' : 'block';
+            document.getElementById('menuBtnRename').style.display = isBackground ? 'none' : 'block';
+            document.getElementById('menuBtnDelete').style.display = isBackground ? 'none' : 'block';
+
+            menu.style.display = 'block';
+            menu.classList.remove('hidden');
+
+            let x = event.clientX, y = event.clientY;
+            if (x + menu.offsetWidth > window.innerWidth) x = window.innerWidth - menu.offsetWidth - 5;
+            if (y + menu.offsetHeight > window.innerHeight) y = window.innerHeight - menu.offsetHeight - 5;
+            menu.style.left = `${x}px`; menu.style.top = `${y}px`;
+        }
+
+        function hideContextMenu() { 
+            const menu = document.getElementById('contextMenu');
+            menu.classList.add('hidden');
+            menu.style.display = 'none';
+        }
+
+        async function handleMenuAction(action) {
+            hideContextMenu();
+            const targetId = contextTarget.id;
+            const targetType = contextTarget.type;
+
+            try {
+                if (action === 'new_folder' || action === 'new_agent') {
+                    const typeLabel = action === 'new_folder' ? 'folder' : 'agent';
+                    const name = await showModal({ title: `New ${typeLabel.charAt(0).toUpperCase() + typeLabel.slice(1)}`, type: 'prompt', placeholder: `Enter name...`, confirmText: 'Create' });
+                    if (!name || name.trim() === '') return;
+                    
+                    const parentId = targetType === 'folder' ? targetId : currentFolderId;
+                    const type = action === 'new_folder' ? 'folder' : 'agent';
+
+                    const response = await fetch('/api/agents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: "create", parentId: parentId, type: type, name: name.trim() }) });
+                    if (response.ok) await init();
+                    else await showModal({ title: 'Error', message: 'Failed to create item on server.', type: 'alert' });
+                } 
+                else if (action === 'rename') {
+                    if(targetType === 'agent') { openAgent(targetId); toggleEditMode(); return; }
+                    const newName = await showModal({ title: 'Rename Folder', type: 'prompt', placeholder: 'Enter new name...', confirmText: 'Rename' });
+                    if (!newName || newName.trim() === '') return;
+
+                    const response = await fetch('/api/agents/update', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: targetId, type: 'folder', name: newName.trim() }) });
+                    if (response.ok) await init();
+                    else await showModal({ title: 'Error', message: 'Failed to rename item on server.', type: 'alert' });
+                } 
+                else if (action === 'move') {
+                    const allFolders = getAllFolders(db);
+                    const validFolders = allFolders.filter(f => {
+                        const targetNode = findNode(targetId).node;
+                        if(targetId === f.id) return false; 
+                        if(targetType === 'folder' && isDescendant(targetNode, f.id)) return false; 
+                        const parent = findParent(db, targetId);
+                        if(parent && parent.id === f.id) return false;
+                        return true;
+                    });
+
+                    const newParentId = await showModal({
+                        title: `Move ${targetType === 'folder' ? 'Folder' : 'Agent'}`,
+                        type: 'select',
+                        options: validFolders.map(f => ({ value: f.id, label: f.path })),
+                        confirmText: 'Move'
+                    });
+
+                    if(!newParentId) return;
+
+                    const response = await fetch('/api/agents/move', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: targetId, newParentId: newParentId }) });
+                    if (response.ok) await init();
+                    else await showModal({ title: 'Error', message: 'Failed to move item.', type: 'alert' });
+                }
+                else if (action === 'delete') {
+                    const confirmed = await showModal({ title: 'Confirm Deletion', message: 'Are you sure you want to delete this item? This cannot be undone.', type: 'confirm', confirmText: 'Delete', confirmStyle: 'bg-red-500 text-white shadow-red-500/20' });
+                    if (!confirmed) return;
+
+                    const response = await fetch('/api/agents', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: targetId }) });
+                    if (response.ok) {
+                        if (targetId === currentFolderId) currentFolderId = 'root';
+                        await init();
+                    }
+                    else await showModal({ title: 'Error', message: 'Failed to delete item on server.', type: 'alert' });
+                }
+            } catch (error) { await showModal({ title: 'Network Error', message: 'A network error occurred while attempting this action.', type: 'alert' }); }
+        }
+
+        // --- Agent Editing Logic ---
+        function openAgent(agentId) {
+            const agent = findNode(agentId).node;
+            activeAgentId = agentId;
+            isEditingAgent = false;
+            currentSubPrompts = agent.subPrompts ? JSON.parse(JSON.stringify(agent.subPrompts)) : []; 
+
+            document.getElementById('drawerAvatar').innerText = agent.name.charAt(0);
+            document.getElementById('drawerNameDisplay').innerText = agent.name;
+            document.getElementById('drawerNameInput').value = agent.name;
+            
+            document.getElementById('drawerTagsDisplay').innerHTML = (agent.tags || []).map(t => `<span class="text-[10px] uppercase tracking-wider bg-base px-2 py-1 rounded text-textmuted border border-borderline">${t}</span>`).join('');
+            document.getElementById('drawerTagsInput').value = (agent.tags || []).join(', ');
+            document.getElementById('drawerContentInput').value = agent.content || "";
+            
+            setEditUIState(false);
+            renderSubPrompts();
+
+            document.getElementById('drawerOverlay').classList.remove('hidden');
+            setTimeout(() => document.getElementById('agentDrawer').classList.remove('translate-x-full'), 10);
+        }
+
+        function closeAgent() {
+            if(isEditingAgent && !confirm("You have unsaved changes. Close anyway?")) return;
+            document.getElementById('agentDrawer').classList.add('translate-x-full');
+            setTimeout(() => document.getElementById('drawerOverlay').classList.add('hidden'), 300);
+            activeAgentId = null;
+        }
+
+        function toggleEditMode() {
+            isEditingAgent = !isEditingAgent;
+            setEditUIState(isEditingAgent);
+            renderSubPrompts(); 
+        }
+
+        function setEditUIState(editing) {
+            const displayEls = ['drawerNameDisplay', 'drawerTagsDisplay', 'btnEditAgent'];
+            const inputEls = ['drawerNameInput', 'drawerTagsInput', 'btnSaveAgent', 'btnAddSubPrompt'];
+            
+            displayEls.forEach(id => document.getElementById(id).classList.toggle('hidden', editing));
+            inputEls.forEach(id => document.getElementById(id).classList.toggle('hidden', !editing));
+            
+            const mainContent = document.getElementById('drawerContentInput');
+            if(editing) {
+                mainContent.removeAttribute('readonly');
+                mainContent.classList.add('border-accent');
+                mainContent.classList.remove('border-borderline');
+            } else {
+                mainContent.setAttribute('readonly', 'true');
+                mainContent.classList.remove('border-accent');
+                mainContent.classList.add('border-borderline');
+            }
+        }
+
+        function addSubPrompt() {
+            currentSubPrompts.push({ title: "New Hand-off", content: "" });
+            renderSubPrompts();
+            const container = document.getElementById('agentDrawer').querySelector('.overflow-y-auto');
+            setTimeout(() => container.scrollTop = container.scrollHeight, 50);
+        }
+
+        function updateSubPrompt(index, field, value) { currentSubPrompts[index][field] = value; }
+        function removeSubPrompt(index) { currentSubPrompts.splice(index, 1); renderSubPrompts(); }
+
+        function renderSubPrompts() {
+            const container = document.getElementById('subPromptsContainer');
+            if(currentSubPrompts.length === 0 && !isEditingAgent) {
+                container.innerHTML = `<div class="text-sm text-textmuted italic">No sub-prompts configured.</div>`; return;
+            }
+            container.innerHTML = currentSubPrompts.map((sp, idx) => `
+                <div class="bg-base border ${isEditingAgent ? 'border-accent/50' : 'border-borderline'} rounded p-3 relative flex flex-col gap-2 transition-colors">
+                    <div class="flex justify-between items-center">
+                        ${isEditingAgent 
+                            ? `<input type="text" value="${sp.title}" oninput="updateSubPrompt(${idx}, 'title', this.value)" class="font-bold text-sm bg-surface border border-borderline text-accent px-2 py-1 rounded outline-none w-2/3 focus:border-accent" placeholder="Title..." />`
+                            : `<h4 class="font-bold text-sm text-textmain">${sp.title}</h4>`
+                        }
+                        <div class="flex gap-3 items-center">
+                            <button onclick="copyToClipboard('sp-content-${idx}', this)" class="text-xs text-textmuted hover:text-accent flex items-center gap-1 transition-colors"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg> Copy</button>
+                            ${isEditingAgent ? `<button onclick="removeSubPrompt(${idx})" class="text-xs text-red-400 hover:text-red-300">Remove</button>` : ''}
+                        </div>
+                    </div>
+                    <textarea id="sp-content-${idx}" ${isEditingAgent ? '' : 'readonly'} oninput="updateSubPrompt(${idx}, 'content', this.value)" class="code-textarea w-full h-24 bg-codebg text-textmain p-3 rounded border border-borderline focus:border-accent outline-none resize-y text-xs transition-colors shadow-inner">${sp.content}</textarea>
+                </div>
+            `).join('');
+        }
+
+        async function saveAgent() {
+            const name = document.getElementById('drawerNameInput').value.trim();
+            const tagsStr = document.getElementById('drawerTagsInput').value;
+            const tags = tagsStr.split(',').map(t => t.trim()).filter(t => t.length > 0);
+            const content = document.getElementById('drawerContentInput').value;
+
+            const payload = { id: activeAgentId, type: 'agent', name: name, tags: tags, content: content, subPrompts: currentSubPrompts };
+
+            try {
+                const response = await fetch('/api/agents/update', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                if(response.ok) {
+                    isEditingAgent = false;
+                    await init(); 
+                    openAgent(activeAgentId); 
+                } else { await showModal({ title: 'Error', message: 'Failed to save agent.', type: 'alert' }); }
+            } catch(e) { await showModal({ title: 'Network Error', message: 'Failed to connect to server.', type: 'alert' }); }
+        }
+
+        // --- Render Functions ---
+        function renderApp() { renderSidebar(); renderBreadcrumbs(); renderTags(); renderContent(); }
+
+        function renderSidebar(node = db, depth = 0) {
+            const container = document.getElementById('directoryTree');
+            if (depth === 0) container.innerHTML = ''; 
+            if (node.type !== 'folder') return;
+
+            const isExpanded = expandedSidebarFolders.has(node.id);
+            const isActive = currentFolderId === node.id;
+            
+            const div = document.createElement('div');
+            div.className = `flex flex-col ${depth > 0 ? 'ml-3 border-l border-borderline' : ''}`;
+            const paddingLeft = depth === 0 ? 'pl-2' : 'pl-4';
+            div.innerHTML = `
+                <div class="flex items-center group py-1.5 ${paddingLeft} cursor-pointer hover:bg-surface/50 rounded transition-colors ${isActive ? 'text-accent font-bold' : 'text-textmuted'}" 
+                     onclick="navigateTo('${node.id}')" data-droppable="true" ondragover="allowDrop(event)" ondragenter="dragEnter(event)" ondragleave="dragLeave(event)" ondrop="handleDrop(event, '${node.id}')">
+                    <button onclick="toggleSidebarFolder(event, '${node.id}')" class="w-5 h-5 flex items-center justify-center hover:text-textmain transition-colors ${node.children && node.children.some(c => c.type === 'folder') ? '' : 'invisible'}">
+                        <svg class="w-3 h-3 transform transition-transform ${isExpanded ? 'rotate-90' : ''}" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg>
+                    </button>
+                    <svg class="w-4 h-4 mr-2 ${isActive ? 'text-accent' : ''}" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"></path></svg>
+                    <span class="text-sm truncate">${node.name}</span>
+                </div>
+                <div id="children_${node.id}" class="flex-col ${isExpanded ? 'flex' : 'hidden'}"></div>
+            `;
+            
+            if (depth === 0) container.appendChild(div);
+            else {
+                const parentNodes = findNode(node.id).path;
+                if(parentNodes.length > 1) {
+                    const domParent = document.getElementById(`children_${parentNodes[parentNodes.length - 2].id}`);
+                    if(domParent) domParent.appendChild(div);
+                }
+            }
+            if (node.children) node.children.forEach(child => renderSidebar(child, depth + 1));
+        }
+
+        function renderTags() {
+            const container = document.getElementById('tagFilters');
+            if (isSearching) { container.innerHTML = ''; return; }
+            const currentNode = findNode(currentFolderId).node;
+            if (!currentNode.children) { container.innerHTML = ''; return; }
+            const allTags = new Set();
+            currentNode.children.forEach(child => { if (child.type === 'agent' && child.tags) child.tags.forEach(t => allTags.add(t)); });
+            if (allTags.size === 0) { container.innerHTML = '<span class="text-xs text-textmuted italic">No specific attributes in this folder.</span>'; return; }
+            container.innerHTML = Array.from(allTags).map(tag => `<button onclick="toggleTagFilter('${tag}')" class="px-3 py-1 rounded-full text-xs font-bold border border-borderline transition-all ${activeTagFilter === tag ? 'bg-accent text-primary border-accent' : 'bg-base text-textmuted hover:border-accent hover:text-accent'}">${tag}</button>`).join('');
+        }
+
+        function renderBreadcrumbs() {
+            const container = document.getElementById('breadcrumbs');
+            if (isSearching) { container.innerHTML = `<span class="text-accent font-bold">Search Results...</span>`; return; }
+            container.innerHTML = breadcrumbPath.map((crumb, index) => {
+                const isLast = index === breadcrumbPath.length - 1;
+                return `<span class="flex items-center"><button onclick="navigateTo('${crumb.id}')" class="hover:text-accent transition-colors ${isLast ? 'text-textmain font-bold' : 'text-textmuted'}" data-droppable="true" ondragover="allowDrop(event)" ondragenter="dragEnter(event)" ondragleave="dragLeave(event)" ondrop="handleDrop(event, '${crumb.id}')">${crumb.name}</button>${!isLast ? '<span class="mx-2 text-borderline">/</span>' : ''}</span>`;
+            }).join('');
+        }
+
+        function renderContent() {
+            const container = document.getElementById('contentGrid');
+            let itemsToRender = isSearching ? searchResults : (findNode(currentFolderId).node.children || []);
+            if (itemsToRender.length === 0) { container.innerHTML = `<div class="col-span-full text-textmuted text-center py-12 border border-dashed border-borderline rounded-lg">No items here.</div>`; return; }
+            container.innerHTML = itemsToRender.map(item => {
+                const isFolder = item.type === 'folder';
+                let focusClasses = "";
+                if (activeTagFilter && !isFolder) {
+                    const hasTag = item.tags && item.tags.includes(activeTagFilter);
+                    focusClasses = hasTag ? "focus-highlight transform scale-[1.02]" : "focus-dimmed";
+                } else if (activeTagFilter && isFolder) focusClasses = "focus-dimmed"; 
+
+                if (isFolder) {
+                    return `
+                        <div id="folder_${item.id}" draggable="true" ondragstart="dragStart(event, '${item.id}')" ondragend="dragEnd(event)" data-droppable="true" ondragover="allowDrop(event)" ondragenter="dragEnter(event)" ondragleave="dragLeave(event)" ondrop="handleDrop(event, '${item.id}')" onclick="navigateTo('${item.id}')" oncontextmenu="handleRightClick(event, 'folder', '${item.id}', false)" class="bg-surface border border-borderline p-4 rounded-lg cursor-pointer hover:border-accent transition-all group ${focusClasses} h-min">
+                            <div class="flex items-center gap-3 min-w-0"><div class="text-accent shrink-0"><svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"></path></svg></div><span class="font-medium group-hover:text-accent transition-colors truncate">${item.name}</span></div>
+                        </div>`;
+                } else {
+                    return `
+                        <div draggable="true" ondragstart="dragStart(event, '${item.id}')" ondragend="dragEnd(event)" onclick="openAgent('${item.id}')" oncontextmenu="handleRightClick(event, 'agent', '${item.id}', false)" class="bg-surface border border-borderline p-4 rounded-lg cursor-pointer hover:border-accent hover:-translate-y-1 transition-all flex flex-col ${focusClasses} h-full">
+                            <div class="flex items-center gap-3 mb-3 min-w-0">
+                                <div class="w-8 h-8 rounded-full bg-borderline flex items-center justify-center text-textmain text-xs font-bold border border-accent/50 relative shrink-0">${item.name.charAt(0)}<div class="absolute -bottom-1 -right-1 w-3 h-3 rounded-full bg-accent border-2 border-surface animate-pulse"></div></div>
+                                <span class="font-bold text-sm truncate">${item.name}</span>
+                            </div>
+                            <div class="mt-auto flex gap-2 flex-wrap">${(item.tags || []).map(tag => `<span class="text-[10px] uppercase tracking-wider bg-base px-2 py-1 rounded text-textmuted border border-borderline">${tag}</span>`).join('')}</div>
+                        </div>`;
+                }
+            }).join('');
+        }
+
+        function handleSearch(query) {
+            const q = query.toLowerCase().trim();
+            if (q.length === 0) { isSearching = false; renderApp(); return; }
+            isSearching = true; searchResults = [];
+            searchTree(db, q);
+            renderApp();
+        }
+        function searchTree(node, query) {
+            if (node.type === 'agent' && (node.name.toLowerCase().includes(query) || (node.tags && node.tags.some(t => t.toLowerCase().includes(query))))) searchResults.push(node);
+            if (node.children) node.children.forEach(child => searchTree(child, query));
+        }
+
+        function changeTheme(themeName) { 
+            document.documentElement.setAttribute('data-theme', themeName); 
+            localStorage.setItem('agent_theme', themeName);
+        }
+        function toggleMode() { 
+            const newMode = document.documentElement.getAttribute('data-mode') === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-mode', newMode); 
+            localStorage.setItem('agent_mode', newMode);
+        }
+
+        init();
+    </script>
+</body>
+</html>
